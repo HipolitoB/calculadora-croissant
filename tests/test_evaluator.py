@@ -9,7 +9,7 @@ from pathlib import Path
 V2_DIR = Path(__file__).resolve().parent.parent / "v2_2026_refactor"
 sys.path.insert(0, str(V2_DIR))
 
-from evaluator import format_result, safe_eval  # noqa: E402
+from evaluator import CalculatorState, format_result, safe_eval  # noqa: E402
 
 
 class TestSafeEvaluator(unittest.TestCase):
@@ -52,6 +52,48 @@ class TestSafeEvaluator(unittest.TestCase):
             with self.subTest(payload=payload):
                 with self.assertRaises(ValueError):
                     safe_eval(payload)
+
+
+class TestCasioCalculatorState(unittest.TestCase):
+    def _press(self, calc: CalculatorState, *actions: str) -> str:
+        out = ""
+        for act in actions:
+            out = calc.handle_action(act)
+        return out
+
+    def test_ans_before_calculation_and_with_zero_result(self) -> None:
+        calc = CalculatorState()
+        self.assertEqual(self._press(calc, "2", "+", "answer"), "2+")
+        calc = CalculatorState()
+        self.assertEqual(self._press(calc, "5", "-", "5", "equals"), "0")
+        self.assertEqual(self._press(calc, "3", "+", "answer"), "3+0")
+        self.assertEqual(self._press(calc, "equals"), "3")
+
+    def test_negative_ans_after_operator_and_implicit_multiply(self) -> None:
+        calc = CalculatorState()
+        self.assertEqual(self._press(calc, "0", "-", "5", "equals"), "-5")
+        # 3 - ANS -> 3-(-5) = 8 (avoids ambiguous 3--5)
+        self.assertEqual(self._press(calc, "3", "-", "answer"), "3-(-5)")
+        self.assertEqual(self._press(calc, "equals"), "8")
+
+        # Refresh ANS back to -5, then 2 ANS -> 2*(-5) = -10
+        self.assertEqual(self._press(calc, "0", "-", "5", "equals"), "-5")
+        self.assertEqual(self._press(calc, "2", "answer"), "2*(-5)")
+        self.assertEqual(self._press(calc, "equals"), "-10")
+
+    def test_positive_ans_implicit_multiply_and_just_evaluated_flow(self) -> None:
+        calc = CalculatorState()
+        self.assertEqual(self._press(calc, "2", "+", "3", "equals"), "5")
+        # Operator after "=" chains on result; digit after "=" starts fresh
+        self.assertEqual(self._press(calc, "+", "1", "equals"), "6")
+        self.assertEqual(self._press(calc, "4", "answer"), "4*6")
+        self.assertEqual(self._press(calc, "equals"), "24")
+
+    def test_ac_preserves_last_answer_like_casio(self) -> None:
+        calc = CalculatorState()
+        self.assertEqual(self._press(calc, "9", "*", "2", "equals"), "18")
+        self.assertEqual(self._press(calc, "clear"), "")
+        self.assertEqual(self._press(calc, "answer", "+", "2", "equals"), "20")
 
 
 if __name__ == "__main__":

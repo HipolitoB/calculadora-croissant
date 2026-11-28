@@ -10,7 +10,7 @@ import random
 
 import customtkinter as ctk
 
-from evaluator import format_result, safe_eval
+from evaluator import CalculatorState
 
 EASTER_EGG_MESSAGES: tuple[str, ...] = (
     "ESTA MUY CERCA",
@@ -47,9 +47,7 @@ class CalculadoraCroissantApp(ctk.CTk):
         self.geometry("420x560")
         self.resizable(False, False)
 
-        self.expression: str = ""
-        self.last_answer: str | None = None
-        self.showing_status: bool = False
+        self.state = CalculatorState()
 
         self._build_ui()
         self._bind_keys()
@@ -108,64 +106,12 @@ class CalculadoraCroissantApp(ctk.CTk):
         self.display.configure(state="disabled")
 
     def handle_action(self, action: str) -> None:
-        """Dispatch button presses and keyboard shortcuts without globals."""
-        if action == "clear":
-            self.expression = ""
-            self.showing_status = False
-            self._set_display("")
-            return
-
-        if action == "backspace":
-            if self.showing_status:
-                self.expression = ""
-                self.showing_status = False
-            else:
-                self.expression = self.expression[:-1]
-            self._set_display(self.expression)
-            return
-
-        if action == "answer":
-            if self.last_answer is None:
-                return
-            if self.showing_status:
-                self.expression = ""
-                self.showing_status = False
-            self.expression += self.last_answer
-            self._set_display(self.expression)
-            return
-
-        if action == "easter_egg":
-            self.expression = ""
-            self.showing_status = True
-            self._set_display(random.choice(EASTER_EGG_MESSAGES))
-            return
-
-        if action == "equals":
-            if not self.expression:
-                return
-            try:
-                value = safe_eval(self.expression)
-                formatted = format_result(value)
-                self.last_answer = formatted
-                self.expression = formatted
-                self.showing_status = False
-                self._set_display(formatted)
-            except ZeroDivisionError:
-                self.expression = ""
-                self.showing_status = True
-                self._set_display("DIV BY ZERO")
-            except ValueError:
-                self.expression = ""
-                self.showing_status = True
-                self._set_display("INVALID SYNTAX")
-            return
-
-        # Default: append digit/operator token
-        if self.showing_status:
-            self.expression = ""
-            self.showing_status = False
-        self.expression += action
-        self._set_display(self.expression)
+        """Dispatch button presses and keyboard shortcuts to CalculatorState."""
+        display_text = self.state.handle_action(
+            action,
+            easter_egg_picker=lambda: random.choice(EASTER_EGG_MESSAGES),
+        )
+        self._set_display(display_text)
 
 
 if __name__ == "__main__":

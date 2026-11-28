@@ -92,3 +92,98 @@ def format_result(value: int | float) -> str:
     if float(rounded).is_integer():
         return str(int(rounded))
     return f"{rounded:g}"
+
+
+OPERATORS: frozenset[str] = frozenset({"+", "-", "*", "/"})
+
+
+class CalculatorState:
+    """Headless Casio-style state machine with single-slot ANS memory."""
+
+    def __init__(self) -> None:
+        self.expression: str = ""
+        self.display_text: str = ""
+        self.last_answer: str | None = None
+        self.showing_status: bool = False
+        self.just_evaluated: bool = False
+
+    def handle_action(
+        self,
+        action: str,
+        easter_egg_picker: Callable[[], str] | None = None,
+    ) -> str:
+        """Process a calculator button or key action and return the display string."""
+        if action == "clear":
+            self.expression = ""
+            self.showing_status = False
+            self.just_evaluated = False
+            self.display_text = ""
+            return self.display_text
+
+        if action == "backspace":
+            if self.showing_status:
+                self.expression = ""
+                self.showing_status = False
+            else:
+                self.expression = self.expression[:-1]
+            self.just_evaluated = False
+            self.display_text = self.expression
+            return self.display_text
+
+        if action == "answer":
+            if self.last_answer is None:
+                return self.display_text
+            if self.showing_status or self.just_evaluated or not self.expression:
+                self.expression = self.last_answer
+                self.showing_status = False
+                self.just_evaluated = False
+            else:
+                ans_token = f"({self.last_answer})" if self.last_answer.startswith("-") else self.last_answer
+                if self.expression[-1].isdigit() or self.expression[-1] in ").":
+                    self.expression += f"*{ans_token}"
+                else:
+                    self.expression += ans_token
+            self.display_text = self.expression
+            return self.display_text
+
+        if action == "easter_egg":
+            self.expression = ""
+            self.showing_status = True
+            self.just_evaluated = False
+            self.display_text = easter_egg_picker() if easter_egg_picker else "Muchas gracias por estar aqui :D"
+            return self.display_text
+
+        if action == "equals":
+            if not self.expression:
+                return self.display_text
+            try:
+                value = safe_eval(self.expression)
+                formatted = format_result(value)
+                self.last_answer = formatted
+                self.expression = formatted
+                self.showing_status = False
+                self.just_evaluated = True
+                self.display_text = formatted
+            except ZeroDivisionError:
+                self.expression = ""
+                self.showing_status = True
+                self.just_evaluated = False
+                self.display_text = "DIV BY ZERO"
+            except ValueError:
+                self.expression = ""
+                self.showing_status = True
+                self.just_evaluated = False
+                self.display_text = "INVALID SYNTAX"
+            return self.display_text
+
+        # Digit, decimal point, parenthesis, or binary/unary operator
+        if self.showing_status:
+            self.expression = ""
+            self.showing_status = False
+        elif self.just_evaluated and action not in OPERATORS:
+            self.expression = ""
+
+        self.just_evaluated = False
+        self.expression += action
+        self.display_text = self.expression
+        return self.display_text

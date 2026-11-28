@@ -9,9 +9,9 @@ Preserves my very first Python GUI project — **"Una calculadora to' guapa"** (
 | **Expression Evaluation** | Raw `eval(croissant)` guarded only by disabling the entry box | Zero-dependency **`ast.parse(..., mode="eval")` whitelist** (`evaluator.py`) blocking arbitrary code execution |
 | **Division & Decimals** | `int(eval(...))` silently truncated `5 / 2 -> 2`; `/` button mislabeled `%` | True floats, decimal point `.`, clean integer/float formatting (`0.1 + 0.2 -> "0.3"`), `÷` label |
 | **Architecture & State** | Module-level `global` variables (`croissant`, `obtention`, `recuerdame`, unused `counter`) + bare `except:` | Self-contained `CalculadoraCroissantApp(ctk.CTk)` class with explicit `ZeroDivisionError` & `ValueError` handling |
-| **UI & UX** | 19 copy-pasted `.place(x=..., y=...)` calls + `ANS` appended without clearing display | Declarative `BUTTON_GRID` loop, responsive `grid()`, keyboard bindings (`Return`, `BackSpace`, `Escape`), fixed `ANS` |
+| **UI & UX** | 19 copy-pasted `.place(x=..., y=...)` calls + `ANS` appended without clearing display (`recuerdame == 0` broken) | Declarative `BUTTON_GRID`, `CalculatorState` Casio-style single-slot `ANS` (`0` works, `(-5)` parenthesizes negatives, `2 ANS -> 2*ANS`, `AC` keeps `ANS`), keyboard bindings |
 | **Easter Egg (`;)` button)** | 4 repetitive `if disposable == ...` branches | Preserved identically via `random.choice(EASTER_EGG_MESSAGES)` |
-| **Testing** | Manual clicking (`Prealpha -> Beta -> v1.0.1`) | Automated `unittest` suite (`tests/test_evaluator.py`) covering math, edge cases & code-injection rejection |
+| **Testing** | Manual clicking (`Prealpha -> Beta -> v1.0.1`) | Automated `unittest` suite (`tests/test_evaluator.py`) covering math, Casio `ANS` state, edge cases & code-injection rejection |
 
 ## Quick Start
 
